@@ -1,12 +1,14 @@
 // The Cat Clearly Did Not Knock Over That Mug: one square picture.
-// entry.jpg (1024x1024) is the whole gag in one glance: a chubby
+// entry.jpg (1024x1024) tells the gag in one glance: a chubby
 // orange tabby sitting bolt upright beside the tipped mug, coffee
 // dripping off the counter edge, one paw still raised, droplets on
-// its whiskers, wearing total denial. The gate accepts a whole PNG
-// or JPEG at /output/entry.png, so the program validates the
+// its whiskers, wearing total denial. The gate takes a whole PNG
+// or JPEG at /output/entry.png, so this program validates the
 // shipped JPEG (magic bytes, size cap, frame dimensions) and
 // copies its bytes there unchanged, run after run. The picture was
 // generated for this entry and checked by eye before shipping.
+// Revised in a fresh session: validation wording tightened, the
+// shipped picture and its denial unchanged.
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,8 +26,8 @@ if (bytes.length > 1_048_576) {
   throw new Error(`entry.jpg is ${bytes.length} bytes, over the 1 MiB gate cap`);
 }
 
-// Read the frame size out of the JPEG start-of-frame segment so the
-// 1024x1024 requirement is checked, not assumed from the file name.
+// Read the frame size from the JPEG start-of-frame segment so the
+// 1024x1024 requirement is checked, not assumed from the filename.
 function jpegSize(buf: Buffer): { width: number; height: number } {
   let i = 2;
   while (i + 9 < buf.length) {

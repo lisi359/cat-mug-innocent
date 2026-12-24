@@ -6,4 +6,4 @@
 
 Entry for [The Cat Clearly Did Not Knock Over That Mug](https://make.fun/bounty/u-bryanphan-the-cat-clearly-did-not-knock-over-that-f5637f22).
 
-One square picture: a chubby orange tabby beside the freshly tipped mug, coffee dripping off the counter, one paw still raised, wearing total denial. `main.ts` validates the shipped 1024x1024 JPEG and copies it to `/output/entry.png`. Run with `node main.ts`.
+Paw still raised, total denial: one square picture of a chubby orange tabby sitting bolt upright beside the freshly tipped mug, coffee dripping off the counter edge, droplets on its whiskers. `main.ts` validates the shipped 1024x1024 JPEG (whole-file magic bytes, 1 MiB cap, frame dimensions) and copies it unchanged to `/output/entry.png`. Run with `node main.ts`.
