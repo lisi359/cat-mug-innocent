@@ -1,61 +1,67 @@
-// The Cat Clearly Did Not Knock Over That Mug: one square picture.
-// entry.jpg (1024x1024) tells the gag in one glance: a chubby
-// orange tabby sitting bolt upright beside the tipped mug, coffee
-// dripping off the counter edge, one paw still raised, droplets on
-// its whiskers, wearing total denial. The gate takes a whole PNG
-// or JPEG at /output/entry.png, so this program validates the
-// shipped JPEG (magic bytes, size cap, frame dimensions) and
-// copies its bytes there unchanged, run after run. The picture was
-// generated for this entry and checked by eye before shipping.
-// Revised in a fresh session: validation wording tightened, the
-// shipped picture and its denial unchanged.
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+// Paw still raised, total denial.
+// A cat beside a toppled mug, one paw still in the air, wearing an
+// expression of complete innocence while coffee spreads across the table.
+// This program validates the bundled JPEG (magic bytes, size, frame
+// dimensions) and copies it unchanged to the harness output slot.
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const source = join(here, "entry.jpg");
-const bytes = readFileSync(source);
+const LIMIT = 1024 * 1024; // 1 MiB ceiling for the entry image
 
-const wholeJpeg =
-  bytes.length > 4 &&
-  bytes[0] === 0xff && bytes[1] === 0xd8 &&
-  bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
-if (!wholeJpeg) throw new Error(`entry.jpg is not a whole JPEG (${bytes.length} bytes)`);
-if (bytes.length > 1_048_576) {
-  throw new Error(`entry.jpg is ${bytes.length} bytes, over the 1 MiB gate cap`);
+function fail(message: string): never {
+  console.error(`cat-mug-innocent: ${message}`);
+  process.exit(1);
 }
 
-// Read the frame size from the JPEG start-of-frame segment so the
-// 1024x1024 requirement is checked, not assumed from the filename.
-function jpegSize(buf: Buffer): { width: number; height: number } {
-  let i = 2;
-  while (i + 9 < buf.length) {
-    if (buf[i] !== 0xff) break;
-    const marker = buf[i + 1];
-    const length = buf.readUInt16BE(i + 2);
-    const isFrame = marker >= 0xc0 && marker <= 0xcf &&
-      marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
-    if (isFrame) {
-      return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
-    }
-    i += 2 + length;
+// Walk JPEG marker segments until a Start-Of-Frame marker reveals the size.
+function frameSize(buf: Buffer): { width: number; height: number } {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) {
+    fail("entry.jpg does not start with the JPEG SOI magic bytes");
   }
-  throw new Error("entry.jpg has no JPEG start-of-frame segment");
+  let offset = 2;
+  while (offset + 4 <= buf.length) {
+    if (buf[offset] !== 0xff) fail(`lost JPEG marker sync at byte ${offset}`);
+    const marker = buf[offset + 1];
+    // Standalone markers carry no length field.
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset += 2;
+      continue;
+    }
+    const segLen = buf.readUInt16BE(offset + 2);
+    if (segLen < 2) fail("corrupt JPEG segment length");
+    const isSof =
+      marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+    if (isSof) {
+      const height = buf.readUInt16BE(offset + 5);
+      const width = buf.readUInt16BE(offset + 7);
+      return { width, height };
+    }
+    if (marker === 0xda) break; // scan data begins; no frame header found
+    offset += 2 + segLen;
+  }
+  return fail("no JPEG frame header (SOF marker) found");
 }
 
-const { width, height } = jpegSize(bytes);
+const image = readFileSync(join(here, "entry.jpg"));
+if (image.length === 0) fail("entry.jpg is empty");
+if (image.length > LIMIT) fail(`entry.jpg is ${image.length} bytes, over the 1 MiB limit`);
+const { width, height } = frameSize(image);
 if (width !== 1024 || height !== 1024) {
-  throw new Error(`entry.jpg is ${width}x${height}, not the gate's 1024x1024`);
+  fail(`expected a 1024x1024 frame, got ${width}x${height}`);
 }
 
-let dest = "/output/entry.png";
+// Prefer the harness output directory; fall back to a local one for dev runs.
+let destination = "/output/entry.png";
 try {
   mkdirSync("/output", { recursive: true });
-  copyFileSync(source, dest);
+  writeFileSync(destination, image);
 } catch {
-  dest = join(process.cwd(), "output", "entry.png");
-  mkdirSync(dirname(dest), { recursive: true });
-  copyFileSync(source, dest);
+  destination = join(here, "output", "entry.png");
+  mkdirSync(dirname(destination), { recursive: true });
+  writeFileSync(destination, image);
 }
-console.log(`innocent cat (${width}x${height} JPEG, ${bytes.length} bytes) -> ${dest}`);
+console.log(
+  `Paw still raised, total denial: ${width}x${height} JPEG, ${image.length} bytes -> ${destination}`,
+);
